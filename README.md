@@ -2,7 +2,7 @@
 
 **[Open the live Demonlist](https://ultrausa.github.io/pointercrate/)** · [Rated+](https://ultrausa.github.io/pointercrate/ratedplus/) · [Stats Viewer](https://ultrausa.github.io/pointercrate/demonlist/statsviewer/)
 
-Visit the [User Area](https://ultrausa.github.io/pointercrate/account/) to register or log in with ChatGPT. Each Ultrausa account can save a player across devices. Guest bookmarks remain browser-local. The independently hosted [account service](https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/) has its own database.
+Visit the [User Area](https://ultrausa.github.io/pointercrate/account/) to register or log in with an Ultrausa username and password. Each Ultrausa account can save a player across devices. Guest bookmarks remain browser-local. The independently hosted [account service](https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/) has its own database.
 
 The read-only GitHub Pages site in [site/](site/) reads Pointercrate's public API on each visit, when you open a level or player, and every five minutes while the tab is visible. A saved copy of the last successful list is available in the same browser during API outages. No database import or scheduled job is needed for the site.
 
