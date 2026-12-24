@@ -6,6 +6,9 @@ header .logo small { font-size: 10px; color: var(--color-pc-button-bg); }
 #sync { font-size: 12px; }
 #notice:not(:empty) { text-align: center; padding: 10px; background: var(--color-warn-bg); color: var(--color-warn-text); }
 #account-tabber [hidden] { display: none; }
+#account-access .flex { gap: 12px; margin: 20px 0; }
+#account-access .button { flex: 1; min-width: 100px; font-weight: 600; }
+#account-access .account-note { font-size: 0.9rem; }
 #account-tabber main, #account-tabber aside { min-width: 0; overflow-wrap: anywhere; }
 #account-tabber button { font: inherit; }
 #account-tabber #profile-actions { gap: 12px; margin: 16px 0; }

@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/pointercrate/static/user/css/account.css">
 <link rel="stylesheet" href="/pointercrate/static/core/css/sidebar.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat|Montserrat:light,bold">
-<link rel="stylesheet" href="/pointercrate/style.css?v=3">
+<link rel="stylesheet" href="/pointercrate/style.css?v=4">
 <script type="module" src="/pointercrate/static/core/js/modules/localization.js"></script>
 <script type="module" src="/pointercrate/static/core/js/modules/theme.js"></script>
 <script type="module" src="/pointercrate/account.js"></script>
@@ -33,8 +33,17 @@
     </div>
     <div class="m-center flex tab-content tab-content-active container">
         <main class="left">
+            <section class="panel fade" id="account-access">
+                <h1 class="underlined pad">Аккаунт Ultrausa</h1>
+                <p>Войдите через ChatGPT, чтобы сохранять игрока на всех устройствах. При первом входе выберите имя пользователя.</p>
+                <div class="flex wrap">
+                    <a class="button blue hover" href="https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/?lang=ru" target="_top">Войти</a>
+                    <a class="button white hover" href="https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/?lang=ru&amp;flow=register" target="_top">Регистрация</a>
+                </div>
+                <p class="account-note">На этом сайте отдельные аккаунты. Пароль Pointercrate не нужен.</p>
+            </section>
             <section class="panel fade">
-                <h1 class="underlined pad">Профиль игрока</h1>
+                <h2 class="underlined pad">Гостевой профиль</h2>
                 <div id="profile" hidden>
                     <h2 id="player-name"></h2>
                     <div id="things" class="flex space wrap"></div>
@@ -58,9 +67,9 @@
         </main>
         <aside class="right">
             <section class="panel fade">
-                <h2 class="underlined pad">На этом устройстве</h2>
-                <p>Выберите игрока, чтобы видеть его место в рейтинге и рекорды. Выбор можно изменить или удалить в любой момент.</p>
-                <p>В этом браузере сохраняется только ID игрока. Аккаунт и пароль не нужны.</p>
+                <h2 class="underlined pad">Гостевой режим</h2>
+                <p>Можно следить за игроком без регистрации. В гостевом режиме выбор сохраняется только в этом браузере.</p>
+                <p>Чтобы видеть игрока на других устройствах, войдите в аккаунт и сохраните его там.</p>
                 <a class="blue hover button" href="/pointercrate/ru/demonlist/statsviewer/">Открыть статистику</a>
             </section>
         </aside>
