@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-US" data-theme="light" data-list="demonlist">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>User Area · Pointercrate Mirror</title>
+<script src="/pointercrate/api.js?v=2"></script>
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.1.1/jquery.min.js"></script>
+<script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js"></script>
+<script src="/pointercrate/static/core/js/ui.js"></script>
+<script src="/pointercrate/static/core/js/nav.js"></script>
+<script src="/pointercrate/static/core/js/misc.js"></script>
+<link rel="stylesheet" href="/pointercrate/static/core/css/icon.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/nav.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/main.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/ui.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/core.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/fa.all.min.css">
+<link rel="stylesheet" href="/pointercrate/static/user/css/account.css">
+<link rel="stylesheet" href="/pointercrate/static/core/css/sidebar.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat|Montserrat:light,bold">
+<link rel="stylesheet" href="/pointercrate/style.css?v=3">
+<script type="module" src="/pointercrate/static/core/js/modules/localization.js"></script>
+<script type="module" src="/pointercrate/static/core/js/modules/theme.js"></script>
+<script type="module" src="/pointercrate/account.js"></script>
+</head>
+<body>
+<div class="content">
+<header><nav class="center collapse underlined see-through"><div class="nav-icon nav-nohide" style="margin-right: auto"><a href="/pointercrate/demonlist/" aria-label="Go to homepage"><span class="logo">Pointercrate<small>.mirror</small></span></a></div><div class="nav-group"><a class="nav-item hover white" href="/pointercrate/account/"><span style="display:flex; flex-direction:column;"><span style="font-size: 50%">POINTERCRATE</span><span>User Area</span></span></a></div><div class="nav-group"><a class="nav-item hover white" href="/pointercrate/ratedplus/"><span class="flex col"><span style="font-size: 50%">Geometry Dash</span><span>RATED+ LIST</span></span><i class="fas fa-sort-down" style="height: 50%; padding-left: 5px"></i></a><ul class="nav-hover-dropdown"><li><a class="white hover" href="https://pointercrate.com/guidelines/">Guidelines</a></li><li><a class="white hover" href="/pointercrate/ratedplus/statsviewer/">Stats Viewer</a></li><li><a class="white hover" href="https://pointercrate.com/ratedplus/?submitter=true">Record Submitter</a></li><li><a class="white hover" href="https://pointercrate.com/ratedplus/?timemachine=true">Time Machine</a></li></ul></div><div class="nav-group"><a class="nav-item hover white" href="/pointercrate/demonlist/"><span class="flex col"><span style="font-size: 50%">Geometry Dash</span><span>DEMONLIST</span></span><i class="fas fa-sort-down" style="height: 50%; padding-left: 5px"></i></a><ul class="nav-hover-dropdown"><li><a class="white hover" href="https://pointercrate.com/guidelines/">Guidelines</a></li><li><a class="white hover" href="/pointercrate/demonlist/statsviewer/">Stats Viewer</a></li><li><a class="white hover" href="https://pointercrate.com/demonlist/?submitter=true">Record Submitter</a></li><li><a class="white hover" href="https://pointercrate.com/demonlist/?timemachine=true">Time Machine</a></li></ul></div><div class="nav-group nav-nohide" id="language-selector"><a class="nav-item hover white"><span class="flex"><span class="flag-icon" style="background-image: url(&quot;/pointercrate/static/demonlist/images/flags/us.svg&quot;);"></span><span style="margin-left: 8px">EN</span></span><i class="fas fa-sort-down" style="height: 50%; padding-left: 5px"></i></a><ul class="nav-hover-dropdown"><li><a class="white hover"><span data-lang="ru-RU"><span class="flag-icon" style="background-image: url(&quot;/pointercrate/static/demonlist/images/flags/ru.svg&quot;);"></span><span style="margin-left: 10px">RU</span></span></a></li></ul></div><div class="nav-group nav-nohide" id="theme-toggle"><a class="nav-item hover white"><span class="fa"></span></a></div><div class="nav-item collapse-button nav-nohide"><div class="hamburger hover"><input type="checkbox"><span></span><span></span><span></span></div></div><div class="nav-drop-down"><a class="nav-item hover white" href="/pointercrate/account/"><span style="display:flex; flex-direction:column;"><span style="font-size: 50%">POINTERCRATE</span><span>User Area</span></span></a><a class="nav-item hover white" href="/pointercrate/ratedplus/"><span class="flex col"><span style="font-size: 50%">Geometry Dash</span><span>RATED+ LIST</span></span><i class="fas fa-sort-down" style="height: 50%; padding-left: 5px"></i></a><ul class="nav-hover-dropdown"><li><a class="white hover" href="https://pointercrate.com/guidelines/">Guidelines</a></li><li><a class="white hover" href="/pointercrate/ratedplus/statsviewer/">Stats Viewer</a></li><li><a class="white hover" href="https://pointercrate.com/ratedplus/?submitter=true">Record Submitter</a></li><li><a class="white hover" href="https://pointercrate.com/ratedplus/?timemachine=true">Time Machine</a></li></ul><a class="nav-item hover white" href="/pointercrate/demonlist/"><span class="flex col"><span style="font-size: 50%">Geometry Dash</span><span>DEMONLIST</span></span><i class="fas fa-sort-down" style="height: 50%; padding-left: 5px"></i></a><ul class="nav-hover-dropdown"><li><a class="white hover" href="https://pointercrate.com/guidelines/">Guidelines</a></li><li><a class="white hover" href="/pointercrate/demonlist/statsviewer/">Stats Viewer</a></li><li><a class="white hover" href="https://pointercrate.com/demonlist/?submitter=true">Record Submitter</a></li><li><a class="white hover" href="https://pointercrate.com/demonlist/?timemachine=true">Time Machine</a></li></ul></div></nav><div></div></header>
+<div class="tab-display" id="account-tabber">
+    <div class="flex wrap m-center fade">
+        <div class="tab-active button white no-shadow"><b>User Area</b>&nbsp;&nbsp;<i class="fa fa-user fa-2x" aria-hidden="true"></i></div>
+    </div>
+    <div class="m-center flex tab-content tab-content-active container">
+        <main class="left">
+            <section class="panel fade">
+                <h1 class="underlined pad">Player profile</h1>
+                <div id="profile" hidden>
+                    <h2 id="player-name"></h2>
+                    <div id="things" class="flex space wrap"></div>
+                    <div class="flex wrap" id="profile-actions">
+                        <a class="button blue hover" id="stats-link">Demonlist stats</a>
+                        <a class="button blue hover" id="plus-link">Rated+ stats</a>
+                    </div>
+                </div>
+                <p id="profile-status" role="status"></p>
+                <button class="button white hover" id="forget" hidden>Remove saved player</button>
+                <form id="player-search" class="flex col">
+                    <span class="form-input">
+                        <label for="player-query">Find a player by name</label>
+                        <input id="player-query" type="text" required maxlength="80" autocomplete="off">
+                    </span>
+                    <button class="button blue hover" type="submit">Search</button>
+                </form>
+                <p id="search-status" role="status"></p>
+                <ul id="matches" class="selection-list" hidden></ul>
+            </section>
+        </main>
+        <aside class="right">
+            <section class="panel fade">
+                <h2 class="underlined pad">Saved on this device</h2>
+                <p>Save a public player to see their latest rankings and records here. You can change or remove your selection at any time.</p>
+                <p>Only the player ID is saved in this browser. No account or password is required.</p>
+                <a class="blue hover button" href="/pointercrate/demonlist/statsviewer/">Open Stats Viewer</a>
+            </section>
+        </aside>
+    </div>
+</div>
+
+<div id="bg"></div></div>
+
+<footer class="center"><span class="overline pad">Independent Pointercrate mirror by Ultrausa</span>
+<div><a class="link" href="https://pointercrate.com/">Pointercrate</a> · <a class="link" href="https://github.com/Ultrausa/pointercrate">Source code</a> · <a class="link" href="#top">Back to top</a></div>
+<div id="sync" role="status"></div></footer>
+</body></html>
