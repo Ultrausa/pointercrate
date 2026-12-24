@@ -9,3 +9,8 @@ node_modules
 eslint.config.mjs
 package-lock.json
 package.json
+
+# Public API exports are local snapshots, kept out of Git.
+/mirror/*.json
+/mirror/*.sql
+/mirror/*.tmp

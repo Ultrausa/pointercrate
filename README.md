@@ -1,4 +1,8 @@
-# Pointercrate ![build](https://github.com/stadust/pointercrate/actions/workflows/test.yml/badge.svg) [![codecov](https://codecov.io/gh/stadust/pointercrate/branch/master/graph/badge.svg?token=C7B5LU2IF5)](https://codecov.io/gh/stadust/pointercrate)
+# Pointercrate · public Demonlist import
+
+This independent fork of [Demon-List/pointercrate](https://github.com/Demon-List/pointercrate) keeps the upstream Demonlist and Stats Viewer. Use the [import guide](mirror/README.md) to populate a fresh database from the public Pointercrate API. The importer preserves both list orders, requirements, player IDs, level credits, victors, partial progress, and available video links.
+
+### Upstream project notes
 
 
 As of March 2nd 2019 this is the official repository for pointercrate. It contains the main parts of the backend code of [pointercrate.com](https://pointercrate.com). Specifically, it contains all the code for the demonlist and user area pages seen on pointercrate, but does not contain the code for the home page, API documentation and demonlist guidelines. It instead aims to be a framework that can be used as a stepping stone for creating custom pointercrate-like websites. The reason the home page and similar are not open source is that we have experienced people not customizing these parts when hosting their own lists, resulting in these websites displaying pointercrate branding despite not being associated with pointercrate. As a compromise, this repository instead contains code for an example binary that shows how to use the various library components in this repository to create a demonlist website. See the [getting started section](#getting-started) below for more information.
