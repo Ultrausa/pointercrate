@@ -1,0 +1,39 @@
+<div class="tab-display" id="account-tabber">
+    <div class="flex wrap m-center fade">
+        <div class="tab-active button white no-shadow"><b>Личный кабинет</b>&nbsp;&nbsp;<i class="fa fa-user fa-2x" aria-hidden="true"></i></div>
+    </div>
+    <div class="m-center flex tab-content tab-content-active container">
+        <main class="left">
+            <section class="panel fade">
+                <h1 class="underlined pad">Профиль игрока</h1>
+                <div id="profile" hidden>
+                    <h2 id="player-name"></h2>
+                    <div id="things" class="flex space wrap"></div>
+                    <div class="flex wrap" id="profile-actions">
+                        <a class="button blue hover" id="stats-link">Статистика демонлиста</a>
+                        <a class="button blue hover" id="plus-link">Статистика Rated+</a>
+                    </div>
+                </div>
+                <p id="profile-status" role="status"></p>
+                <button class="button white hover" id="forget" hidden>Убрать сохранённого игрока</button>
+                <form id="player-search" class="flex col">
+                    <span class="form-input">
+                        <label for="player-query">Найти игрока по имени</label>
+                        <input id="player-query" type="text" required maxlength="80" autocomplete="off">
+                    </span>
+                    <button class="button blue hover" type="submit">Поиск</button>
+                </form>
+                <p id="search-status" role="status"></p>
+                <ul id="matches" class="selection-list" hidden></ul>
+            </section>
+        </main>
+        <aside class="right">
+            <section class="panel fade">
+                <h2 class="underlined pad">На этом устройстве</h2>
+                <p>Выберите игрока, чтобы видеть его место в рейтинге и рекорды. Выбор можно изменить или удалить в любой момент.</p>
+                <p>В этом браузере сохраняется только ID игрока. Аккаунт и пароль не нужны.</p>
+                <a class="blue hover button" href="/demonlist/statsviewer/">Открыть статистику</a>
+            </section>
+        </aside>
+    </div>
+</div>

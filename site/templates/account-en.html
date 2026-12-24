@@ -1,0 +1,39 @@
+<div class="tab-display" id="account-tabber">
+    <div class="flex wrap m-center fade">
+        <div class="tab-active button white no-shadow"><b>User Area</b>&nbsp;&nbsp;<i class="fa fa-user fa-2x" aria-hidden="true"></i></div>
+    </div>
+    <div class="m-center flex tab-content tab-content-active container">
+        <main class="left">
+            <section class="panel fade">
+                <h1 class="underlined pad">Player profile</h1>
+                <div id="profile" hidden>
+                    <h2 id="player-name"></h2>
+                    <div id="things" class="flex space wrap"></div>
+                    <div class="flex wrap" id="profile-actions">
+                        <a class="button blue hover" id="stats-link">Demonlist stats</a>
+                        <a class="button blue hover" id="plus-link">Rated+ stats</a>
+                    </div>
+                </div>
+                <p id="profile-status" role="status"></p>
+                <button class="button white hover" id="forget" hidden>Remove saved player</button>
+                <form id="player-search" class="flex col">
+                    <span class="form-input">
+                        <label for="player-query">Find a player by name</label>
+                        <input id="player-query" type="text" required maxlength="80" autocomplete="off">
+                    </span>
+                    <button class="button blue hover" type="submit">Search</button>
+                </form>
+                <p id="search-status" role="status"></p>
+                <ul id="matches" class="selection-list" hidden></ul>
+            </section>
+        </main>
+        <aside class="right">
+            <section class="panel fade">
+                <h2 class="underlined pad">Saved on this device</h2>
+                <p>Save a public player to see their latest rankings and records here. You can change or remove your selection at any time.</p>
+                <p>Only the player ID is saved in this browser. No account or password is required.</p>
+                <a class="blue hover button" href="/demonlist/statsviewer/">Open Stats Viewer</a>
+            </section>
+        </aside>
+    </div>
+</div>

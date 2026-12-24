@@ -5,3 +5,16 @@ header .logo small { font-size: 10px; color: var(--color-pc-button-bg); }
 .thumb, iframe.ratio-16-9 { aspect-ratio: 16 / 9; }
 #sync { font-size: 12px; }
 #notice:not(:empty) { text-align: center; padding: 10px; background: var(--color-warn-bg); color: var(--color-warn-text); }
+#account-tabber [hidden] { display: none; }
+#account-tabber main, #account-tabber aside { min-width: 0; overflow-wrap: anywhere; }
+#account-tabber button { font: inherit; }
+#account-tabber #profile-actions { gap: 12px; margin: 16px 0; }
+#account-tabber #things span { text-align: center; }
+#account-tabber #forget { margin: auto; }
+#account-tabber #matches { max-height: 22em; }
+#account-tabber #matches li { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+#account-tabber #matches button { padding: 6px 12px; }
+#account-tabber .tab-active { cursor: default; }
+@media (max-width: 1071px) {
+    #account-tabber main, #account-tabber aside { min-width: 100%; max-width: 100%; }
+}
