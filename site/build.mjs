@@ -81,7 +81,7 @@ for(const lang of ['en','ru']) {
 ${['ui','nav','misc'].map(n=>'<script src="'+root+'/static/core/js/'+n+'.js"></script>').join('\n')}
 ${styles.map(n=>'<link rel="stylesheet" href="'+root+'/static/'+n+'.css">').join('\n')}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat|Montserrat:light,bold">
-<link rel="stylesheet" href="${root}/style.css?v=3">
+<link rel="stylesheet" href="${root}/style.css?v=4">
 ${modules.map(n=>'<script type="module" src="'+root+'/static/'+n+'.js"></script>').join('\n')}
 ${stats?'':'<script type="module" src="'+root+(account?'/account.js':'/app.js?v=2')+'"></script>'}
 </head>
