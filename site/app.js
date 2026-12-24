@@ -1,296 +1,225 @@
-'use strict';
-const $ = s => document.querySelector(s);
-const interval = 300000;
-const key = 'ultrausa-list-v1';
-const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+// Browser renderer for the fork's overview.rs, lib.rs and demon_page.rs.
+// Use its styles, localized message bundles, navigation and drop-down controls.
+import {trp} from './static/core/js/modules/localization.js';
+import {initializeHistoryTable} from './static/demonlist/js/demonlist.js';
+
+const data = document.querySelector('#data');
+const notice = document.createElement('div');
+notice.id = 'notice';
+data.before(notice);
+const levelId = Number(new URLSearchParams(location.search).get('level'));
+const rated = active_list === 'demonlist';
+const position = d => rated ? d.rated_position : d.position;
+const overview = (message,args={}) => trp('demonlist','overview',message,args);
+const text = (message,args={}) => trp('demonlist',message.startsWith('record-')?'record':'demon',message,args);
+const api = async path => (await readPublicAPI('/api/'+path)).data;
+const level = id => listURL+'?level='+Number(id);
+const escape = v => String(v??'').replace(/[&<>"']/g,c=>({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[c]);
-const safe = url => /^https:\/\//i.test(url) ? esc(url) : '';
-const outside = (url, text) => safe(url) ? '<a target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">'+text+'</a>' : '';
-const playerLink = p => '<a href="#player/'+Number(p.id)+'">'+esc(p.name)+'</a>';
-const levelLink = d => '<a href="#level/'+Number(d.id)+'">'+esc(d.name)+'</a>';
-const flag = p => {
-    const code = p.nationality?.country_code;
-    return /^[a-z]{2}$/i.test(code) ? '<img class="flag" src="flags/'+code.toLowerCase()+'.svg" alt="'+code+'" title="'+esc(p.nationality.nation)+'">' : '';
-};
-const thumb = d => '<div class="thumb"><img loading="lazy" alt="" src="'+safe(d.thumbnail)+'"><span class="rank">#'+pos(d)+'</span></div>';
-const empty = text => '<p class="empty">'+esc(text)+'</p>';
-const score = n => n == null ? '—' : n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const number = (label,value) => '<div><b>'+esc(value)+'</b><small>'+label+'</small></div>';
-const clock = t => new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-let rated = false, page = 0, tab = 'main', players = false, state, syncing = false;
-let listRequest = 0, detailRequest = 0, leaderRequest = 0, timer, checked = 0;
-const pos = d => rated ? d.rated_position : d.position;
-const mode = () => rated ? 'demonlist' : 'ratedplus';
-const query = () => $('#query').value.trim().toLowerCase();
-const inList = d => !rated || d.rated_position != null;
-const section = d => pos(d) <= state.info.list_size ? 'main' : pos(d) <= state.info.extended_list_size ? 'extended' : 'legacy';
+const url = v => /^https:\/\//i.test(v) ? escape(v) : '';
+const player = p => `<a class="underdotted" href="${listURL}statsviewer/?player=${Number(p.id)}"
+    data-id="${Number(p.id)}" target="_blank" rel="noopener">${escape(p.name)}</a>`;
+const blank = 'target="_blank" rel="noopener"';
+const key = 'ultrausa-list-v1';
+let snapshot, running=false, lastDetail, historyLoaded=false;
 
-async function api(path) {
-    const response = await fetch('https://pointercrate.com/api/'+path, {
-        credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(15000)
-    });
-    if (!response.ok) throw Error('Pointercrate returned '+response.status);
-    return response.json();
+// pointercrate-demonlist/src/demon/mod.rs — Demon::score.
+function points(d,progress=100) {
+    const p=position(d);
+    const score=p<=3 ? 368.2899079915-18.2899079915*p :
+        p<=20 ? (326.1*Math.exp(-0.0871*p)+51.09)*1.037117142 :
+        p<=35 ? (166.611*Math.pow(1.0099685,2-p)-31.152)*1.0371139743 :
+        p<=55 ? 1.0371139743*(212.61*Math.pow(1.036,1-p)+25.071) :
+        p<=150 ? 1.039035131*(185.7*Math.exp(-0.02715*p)+14.84) : 0;
+    return (progress===100 ? score : score/10).toFixed(2);
+}
+
+function card(d) {
+    const score = position(d)>list_length ? overview('demon-info.score-short',{score:points(d)}) :
+        overview('demon-info.score',{'minimal-score':points(d,d.requirement),requirement:d.requirement,'total-score':points(d)});
+    return `<section class="panel fade flex mobile-col" style="overflow:hidden">
+        <a class="thumb ratio-16-9" aria-label="${escape(d.name)}" href="${url(d.video)||level(d.id)}"
+          data-thumb="${url(d.thumbnail)}" style="position:relative"></a>
+        <div class="flex demon-info" style="align-items:center"><div class="demon-byline">
+            <h2 style="text-align:left;margin-bottom:0"><a href="${level(d.id)}">#${position(d)} – ${escape(d.name)}</a></h2>
+            <h3 style="text-align:left">${overview('demon-info',{publisher:player(d.publisher)})}</h3>
+            <div style="text-align:left;font-size:0.8em">${score}</div>
+        </div></div></section>`;
+}
+const lazy = new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries) if(isIntersecting) {
+        target.style.backgroundImage='url('+JSON.stringify(target.dataset.thumb)+')';
+        lazy.unobserve(target);
+    }
+},{rootMargin:'700px'});
+
+function showList(fresh) {
+    const {info,levels}=fresh;
+    window.list_length=info.list_size;
+    window.extended_list_length=info.extended_list_size;
+    const list=levels.filter(d=>position(d)!=null);
+    const menus={mainlist:[],extended:[],legacy:[]};
+    for(const d of list) {
+        const p=position(d);
+        const name=escape(d.name);
+        const category=p<=list_length?'mainlist':p<=extended_list_length?'extended':'legacy';
+        menus[category].push(`<li class="hover white" title="#${p} - ${name}"><a href="${level(d.id)}">${category==='legacy'?'':'#'+p+' - '}${name}<br><i>${escape(d.publisher.name)}</i></a></li>`);
+    }
+    for(const [id,rows] of Object.entries(menus)) {
+        const el=document.getElementById(id);
+        el.querySelector('ul').innerHTML=rows.join('');
+        el.querySelector('input').dispatchEvent(new Event('change'));
+    }
+    if(!levelId) {
+        lazy.disconnect();
+        data.innerHTML=list.slice(0,extended_list_length).map(card).join('');
+        data.querySelectorAll('.thumb').forEach(el=>lazy.observe(el));
+    }
+    snapshot=fresh;
+}
+
+function byline(d) {
+    const [first,...others]=d.creators;
+    const publisher=player(d.publisher),verifier=player(d.verifier);
+    const same=d.publisher.id===d.verifier.id;
+    const credits=text('demon-headline.'+(same?'same':'unique')+'-verifier-publisher',{publisher,verifier});
+    const args={publisher,verifier,'verified-and-published':credits};
+    if(!first) return text('demon-headline.no-creators',args);
+    args.creator=player(first);
+    if(!others.length) {
+        if(first.id===d.publisher.id && same) return text('demon-headline-by',args);
+        const suffix=first.id===d.publisher.id?'-is-publisher':first.id===d.verifier.id?'-is-verifier':'';
+        return text('demon-headline.one-creator'+suffix,args);
+    }
+    if(others.length===1) return text('demon-headline.two-creators',{...args,creator1:args.creator,creator2:player(others[0])});
+    const more=`<div class="tooltip underdotted">${text('demon-headline.more-creators-tooltip')}<div class="tooltiptext fade">${others.map(p=>escape(p.name)).join(', ')}</div></div>`;
+    return text('demon-headline.more-creators',{...args,more});
+}
+function row(r) {
+    const cc=r.nationality?.country_code;
+    const flag=/^[a-z]{2}$/i.test(cc)?`<span class="flag-icon" style="background-image:url(${mount}/static/demonlist/images/flags/${cc.toLowerCase()}.svg)" title="${escape(r.nationality.nation)}"></span>`:'';
+    const video=url(r.video);
+    const host=video?(video.includes('youtu')?'YouTube':video.includes('twitch.tv')?'Twitch':'Video'):'';
+    return `<tr style="${r.progress===100?'font-weight:bold':''}"><td>${flag}</td><td>${player(r.player)}</td>
+        <td>${video?'<a class="mobile-only-link" href="'+video+'" '+blank+'>'+r.progress+'%</a>':r.progress+'%'}</td>
+        <td class="video-link">${video?'<a class="link" href="'+video+'" '+blank+'>'+host+'</a>':'—'}</td></tr>`;
+}
+
+function records(d) {
+    const p=position(d), runs=d.records;
+    if(p>extended_list_length && !runs.length) return '';
+    const qualify=p<=extended_list_length?'<h3>'+text('demon-records-qualify',{percent:p<=list_length?d.requirement:100})+'</h3>':'';
+    const totals=text('demon-records-total',{'num-records':runs.length,'num-completions':runs.filter(r=>r.progress===100).length});
+    return `<section class="records panel fade"><div class="underlined pad"><h2>${text('demon-records')}</h2>${qualify}
+        ${runs.length?'<h4>'+totals+'</h4>':''}</div>`+
+        (runs.length?`<table><tbody><tr><th class="blue"></th>
+            <th class="blue">${text('record-holder')}</th><th class="blue">${text('record-progress')}</th>
+            <th class="video-link blue">${text('record-videoproof')}</th></tr>${runs.map(row).join('')}</tbody></table>`:
+            '<h3>'+text('demon-records.none-yet')+'</h3>')+'</section>';
+}
+const facts=levelId?fetch(mount+'/facts.json').then(r=>r.json()).catch(()=>({})):null;
+function infoPanel(d,meta) {
+    if(meta?.['Level ID']!==String(d.level_id)) meta={'Level ID':d.level_id};
+    const fields={'Level Password':'password','Level ID':'id','Level Length':'length','Object Count':'objects',
+        'In-Game Difficulty':'difficulty','Created In':'gdversion','Newgrounds Song':'ngsong'};
+    const items=[];
+    for(const [label,id] of Object.entries(fields)) {
+        const v=meta[label];
+        if(!v) continue;
+        const song=id==='ngsong' && v.match(/\(ID (\d+)\)$/);
+        const value=song?'<a class="link" href="https://www.newgrounds.com/audio/listen/'+song[1]+'">'+escape(v)+'</a>':escape(v);
+        items.push(`<span ${song?'style="width:100%"':''}><b>${text('demon-'+id)}</b><br>${value}</span>`);
+    }
+    function score(percent) {
+        return '<span><b>'+text('demon-score',{percent})+'</b><br>'+points(d,percent)+'</span>';
+    }
+    if(position(d)<=extended_list_length) items.push(score(100));
+    if(position(d)<=list_length) items.push(score(d.requirement));
+    return '<div class="underlined pad flex wrap" id="level-info">'+items.join('')+'</div>';
+}
+
+async function showDetail(d) {
+    if(!position(d)) {
+        location.replace(prefix+'/ratedplus/?level='+Number(d.id));
+        return;
+    }
+    const list=snapshot.levels.filter(x=>position(x)!=null);
+    const index=list.findIndex(x=>x.id===d.id);
+    function arrow(next) {
+        const target=list[index+(next?1:-1)];
+        if(!target) return '';
+        return `<a href="${level(target.id)}" aria-label="${escape(target.name)}"><i class="fa fa-chevron-${next?'right':'left'}" style="padding-${next?'left':'right'}:5%"></i></a>`;
+    }
+    document.title='#'+position(d)+' – '+d.name+' · Pointercrate Mirror';
+    const id=d.video?.match(/(?:[?&]v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1];
+    const video=id?`<iframe class="ratio-16-9" style="width:90%;margin:15px 5%;height:auto" title="Verification video" allowfullscreen src="https://www.youtube.com/embed/${id}"></iframe>`:
+        url(d.video)?'<a class="link" href="'+url(d.video)+'">'+text('demon-video')+'</a>':'';
+    const header=`<div class="underlined"><h1 id="demon-heading" style="overflow:hidden">${arrow(false)}${escape(d.name)}${arrow(true)}</h1><h3>${byline(d)}</h3></div>`;
+    const info=infoPanel(d,(await facts)[d.id]);
+    if(!historyLoaded || lastDetail?.video!==d.video) {
+        data.innerHTML='<section class="panel fade" id="demon">'+header+video+info+'</section>'+
+            document.querySelector('#history').innerHTML+'<div id="runs"></div>';
+        window.demon_id=d.id;
+        document.querySelector('#history-trigger').closest('.js-collapse').classList.remove('js-scroll-anim');
+        initializeHistoryTable().catch(()=>{
+            document.querySelector('#history-trigger').closest('.js-collapse').hidden=true;
+        });
+        const trigger=document.querySelector('#history-trigger');
+        trigger.parentElement.onclick=()=>{
+            const panel=trigger.closest('.js-collapse');
+            panel.classList.toggle('active');
+            panel.querySelector('.js-collapse-content').style.display=panel.classList.contains('active')?'block':'none';
+        };
+        historyLoaded=true;
+    } else {
+        document.querySelector('#demon .underlined').outerHTML=header;
+        document.querySelector('#level-info').outerHTML=info;
+    }
+    document.querySelector('#demon-heading').onclick=e=>{
+        if(!e.target.closest('a')) navigator.clipboard?.writeText(location.href);
+    };
+    document.querySelector('#runs').innerHTML=records(d);
+    lastDetail=d;
 }
 
 async function download() {
-    const info = await api('v1/list_information/');
-    const levels = [];
+    const info=await api('v1/list_information/');
+    const levels=[];
     let batch;
     do {
-        batch = await api('v2/demons/listed/?limit=100&after='+levels.length);
-        if (!Array.isArray(batch) || batch.some((d,i) => d.position !== levels.length+i+1)) throw Error('List order changed');
+        batch=await api('v2/demons/listed/?limit=100&after='+levels.length);
+        if(!Array.isArray(batch)||batch.some((d,i)=>d.position!==levels.length+i+1)) throw Error('List changed');
         levels.push(...batch);
-    } while (batch.length === 100);
-    let count = 0;
-    if (!(info.list_size > 0 && info.extended_list_size >= info.list_size) || levels.length < info.extended_list_size ||
-        new Set(levels.map(d=>d.id)).size !== levels.length ||
-        levels.some(d => d.rated_position !== (d.rated ? ++count : null))) throw Error('Incomplete list');
+    } while(batch.length===100);
+    let count=0;
+    if(!(info.list_size>0 && info.extended_list_size>=info.list_size) || levels.length<info.extended_list_size ||
+        new Set(levels.map(d=>d.id)).size!==levels.length ||
+        levels.some(d=>d.rated_position!==(d.rated?++count:null))) throw Error('Incomplete list');
     return {levels,info,updated:Date.now()};
 }
-
 async function refresh() {
-    if (syncing) return;
-    syncing = true;
-    checked = Date.now();
-    $('#sync').disabled = true;
-    $('#sync span').textContent = 'Syncing';
-    $('#sync').classList.remove('live');
-    loadTop();
-    if (players) renderPlayers();
-    showDetail(dialog.open);
+    if(running) return;
+    running=true;
     try {
-        state = await download();
-        try { localStorage.setItem(key,JSON.stringify(state)); } catch {}
-        $('#sync span').textContent = 'Live';
-        $('#sync').classList.add('live');
-        $('#notice').hidden = true;
-        renderList();
-    } catch {
-        $('#sync span').textContent = state ? 'Cached' : 'Offline';
-        $('#notice').hidden = false;
-        $('#notice').textContent = (state ? 'Showing the list saved '+clock(state.updated)+'. ' : '')+
-            'Could not refresh from Pointercrate. Use the refresh button to retry.';
-        if (!state && !players) $('#results').innerHTML = empty('Waiting for Pointercrate.');
-    } finally {
-        syncing = false;
-        $('#sync').disabled = false;
-    }
+        const [fresh,detail]=await Promise.all([download(),levelId?api('v2/demons/'+levelId+'/'):null]);
+        if(JSON.stringify(snapshot?.levels)!==JSON.stringify(fresh.levels) ||
+            JSON.stringify(snapshot?.info)!==JSON.stringify(fresh.info)) showList(fresh);
+        else snapshot=fresh;
+        try { localStorage.setItem(key,JSON.stringify(fresh)); } catch {}
+        if(detail) await showDetail(detail.data);
+        notice.textContent='';
+        document.querySelector('#sync').textContent='Updated '+new Date(fresh.updated).toLocaleTimeString();
+    } catch(err) {
+        console.warn(err);
+        notice.innerHTML='Pointercrate could not refresh. '+(snapshot?'Showing the list from '+new Date(snapshot.updated).toLocaleString()+'. ':'')+
+            '<a class="link" href="#">Retry</a>';
+        notice.querySelector('a').onclick=e=>{e.preventDefault();refresh();};
+    } finally { running=false; }
 }
-
-function renderList() {
-    if (!state) return;
-    $('#time').textContent = 'List updated '+clock(state.updated);
-    $('#description').textContent = (rated ? 'Rated shows only rated levels.' : 'Rated+ includes unrated levels.')+
-        ' The top '+state.info.list_size+' form the main list. Only 100% completions count on the extended list.';
-    if (players) return;
-    const term = query();
-    const levels = state.levels.filter(d => inList(d) && (term ?
-        [d.name,d.publisher.name,d.verifier.name].some(v => v.toLowerCase().includes(term)) ||
-        '#'+pos(d) === term || String(d.level_id) === term : section(d) === tab));
-    for (const b of document.querySelectorAll('[data-tab]')) active(b,!term && b.dataset.tab===tab);
-    $('#results').innerHTML = levels.map(d =>
-        '<a class="level" href="#level/'+d.id+'">'+thumb(d)+'<div><h3>'+esc(d.name)+'</h3>'+
-        '<p>By <b>'+esc(d.publisher.name)+'</b></p><p>Verified by <b>'+esc(d.verifier.name)+'</b></p></div>'+
-        '<div class="req">'+d.requirement+'%<small>Requirement</small></div><span class="arrow">›</span></a>'
-    ).join('') || empty('No levels found. Try a level name, publisher, verifier, #rank or level ID.');
-}
-
-function playerRow(p, directory=false) {
-    const rank = directory && rated ? p.rated_rank : p.rank;
-    const points = directory && rated ? p.rated_score : p.score;
-    return '<a class="row" href="#player/'+p.id+'"><span class="place">'+(rank ?? '–')+'</span>'+flag(p)+
-        '<b>'+esc(p.name)+'</b><em>'+score(points)+'</em></a>';
-}
-
-async function loadTop() {
-    const request = ++leaderRequest;
-    try {
-        const data = await api('v1/players/ranking/?limit=10&list='+mode());
-        if (request===leaderRequest) $('#top').innerHTML = data.map(p=>playerRow(p)).join('');
-    } catch {
-        if (request===leaderRequest) $('#top').innerHTML = empty('Rankings unavailable. Try refresh.');
-    }
-}
-
-let cursors = [0];
-async function renderPlayers() {
-    const request = ++listRequest;
-    const term = query();
-    const after = term ? cursors[page] : page*50;
-    const path = term ? 'v1/players/?name_contains='+encodeURIComponent(term) : 'v1/players/ranking/?list='+mode();
-    $('#results').innerHTML = empty('Loading players…');
-    $('#pager').innerHTML = '';
-    try {
-        const data = await api(path+'&limit=50&after='+after);
-        if (request !== listRequest) return;
-        if (term && data.length) cursors[page+1] = data.at(-1).id;
-        $('#results').innerHTML = data.length ? '<div class="panel">'+data.map(p=>playerRow(p,!!term)).join('')+'</div>' : empty('No more players found.');
-        $('#pager').innerHTML = '<button id="prev" '+(!page?'disabled':'')+'>Previous</button>Page '+(page+1)+
-            '<button id="next" '+(data.length<50?'disabled':'')+'>Next</button>';
-        $('#prev').onclick = () => turn(-1);
-        $('#next').onclick = () => turn(1);
-    } catch {
-        if (request===listRequest) $('#results').innerHTML = empty('Players unavailable. Use the refresh button to retry.');
-    }
-}
-function turn(step) {
-    page += step;
-    renderPlayers();
-    window.scrollTo(0,0);
-}
-
-function active(b,on) {
-    b.classList.toggle('active',on);
-    if (b.tagName==='BUTTON') b.setAttribute('aria-pressed',String(on));
-}
-
-function render() {
-    clearTimeout(timer);
-    ++listRequest;
-    active($('#navLevels'),!players);
-    active($('#navPlayers'),players);
-    active($('#rated'),rated);
-    active($('#plus'),!rated);
-    $('#tabs').hidden = players;
-    $('#leaderboard').hidden = players;
-    $('h1').textContent = players ? 'Players' : 'Demonlist';
-    $('#query').placeholder = players ? 'Search all players' : 'Search all levels';
-    $('#query').setAttribute('aria-label',$('#query').placeholder);
-    $('#pager').innerHTML = '';
-    renderList();
-    if (players && checked) renderPlayers();
-    else if (!state) $('#results').innerHTML = empty('Loading the list…');
-}
-
-function recordTable(records,level) {
-    if (!records.length) return empty('No approved records yet.');
-    const html = records.map(r => '<div class="line">'+(level ? flag(r.player) : '<span>#'+pos(r.demon)+'</span>')+
-        '<b>'+(level ? playerLink(r.player) : levelLink(r.demon))+'</b><em>'+r.progress+'%</em>'+
-        (outside(r.video,'Video ↗') || '<span>No video</span>')+'</div>').join('');
-    return '<label class="search"><input id="filter" type="search" aria-label="Filter records" placeholder="Filter records by '+
-        (level?'player':'level')+'"></label><div id="records">'+html+'</div>';
-}
-function levelDetails(d) {
-    const victors = d.records.filter(r=>r.progress===100).length;
-    const credit = d.creators.map(playerLink).join(', ');
-    const image = thumb(d);
-    return '<h2>#'+pos(d)+' · '+esc(d.name)+'</h2><div class="meta">'+
-        (outside(d.video,image) || image)+'<div><p>Published by '+playerLink(d.publisher)+'</p>'+
-        '<p>Verified by '+playerLink(d.verifier)+'</p><p class="dim">Level ID '+(d.level_id??'—')+'</p>'+
-        outside(d.video,'Watch verification ↗')+'</div></div>'+
-        (credit?'<details><summary>Creators ('+d.creators.length+')</summary><p>'+credit+'</p></details>':'')+
-        '<div class="numbers">'+number('Requirement',d.requirement+'%')+number('Victors',victors)+
-        number('Progress records',d.records.length-victors)+'</div><h3>Records</h3>'+recordTable(d.records,true);
-}
-function playerDetails(p) {
-    const rank = rated ? p.rated_rank : p.rank;
-    const points = rated ? p.rated_score : p.score;
-    const records = p.records.filter(r=>inList(r.demon)).sort((a,b)=>pos(a.demon)-pos(b.demon));
-    const credits = ['verified','published','created'].map(key=>{
-        const levels = p[key].filter(inList).sort((a,b)=>pos(a)-pos(b));
-        return levels.length?'<details><summary>'+key[0].toUpperCase()+key.slice(1)+' ('+levels.length+')</summary><p>'+
-            levels.map(levelLink).join(', ')+'</p></details>':'';
-    }).join('');
-    return '<h2>'+flag(p)+' '+esc(p.name)+'</h2><p class="dim">'+(rated?'Rated':'Rated+')+' · '+
-        esc(p.nationality?.nation || 'No country listed')+'</p><div class="numbers">'+
-        number('Rank',rank?'#'+rank:'Unranked')+number('Points',score(points))+
-        number('100% records',records.filter(r=>r.progress===100).length)+'</div>'+credits+
-        '<h3>Records ('+records.length+')</h3>'+recordTable(records,false);
-}
-
-const dialog = $('#detail');
-let lastView = '#levels';
-async function showDetail(quiet=false) {
-    const request = ++detailRequest;
-    const match = location.hash.match(/^#(level|player)\/(\d+)$/);
-    if (!match) return;
-    const level = match[1]==='level';
-    if (!quiet) {
-        $('#body').innerHTML = empty('Loading…');
-        if (!dialog.open) dialog.showModal();
-        dialog.scrollTop = 0;
-    }
-    try {
-        const {data} = await api((level ? 'v2/demons/' : 'v1/players/')+match[2]+'/');
-        if (request!==detailRequest) return;
-        if (level && rated && !data.rated) { rated=false; render(); loadTop(); }
-        const html = level ? levelDetails(data) : playerDetails(data);
-        if (quiet && $('#body').dataset.last === html && !$('#body .warning')) return;
-        const oldFilter = $('#filter')?.value ?? '';
-        const scroll = dialog.scrollTop;
-        $('#body').innerHTML = html;
-        $('#body').dataset.last = html;
-        const input = $('#filter');
-        if (input) {
-            input.oninput = () => {
-                for (const row of document.querySelectorAll('#records .line'))
-                    row.hidden = !row.querySelector('b').textContent.toLowerCase().includes(input.value.toLowerCase());
-            };
-            if (quiet) { input.value=oldFilter; input.oninput(); }
-        }
-        if (quiet) dialog.scrollTop = scroll;
-    } catch {
-        if (request!==detailRequest) return;
-        if (!quiet || !$('#body h2')) $('#body').innerHTML = empty('Unable to load details from Pointercrate.')+'<button class="retry">Retry</button>';
-        else if (!$('#body .warning')) $('#body').insertAdjacentHTML('afterbegin','<p class="warning">Last refresh failed.</p>');
-    }
-}
-function route() {
-    const hash = location.hash;
-    if (/^#(level|player)\/\d+$/.test(hash)) { showDetail(); return; }
-    ++detailRequest;
-    if (dialog.open) dialog.close();
-    if (lastView===hash && state) return;
-    lastView = hash==='#players' ? '#players' : '#levels';
-    players = lastView==='#players';
-    page=0;
-    $('#query').value='';
-    render();
-    window.scrollTo(0,0);
-}
-dialog.onclose = () => {
-    if (dialog.open) return;
-    ++detailRequest;
-    history.replaceState(null,'',lastView);
-};
-dialog.onclick = e => {
-    if (e.target.matches('.retry')) showDetail();
-    if (e.target === dialog) {
-        const box=dialog.getBoundingClientRect();
-        if(e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom) dialog.close();
-    }
-};
-window.onhashchange=route;
-$('#query').oninput = () => {
-    ++listRequest;
-    clearTimeout(timer);
-    page=0;
-    if (players) timer=setTimeout(renderPlayers,300);
-    else renderList();
-};
-for(const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>{
-    tab=b.dataset.tab;
-    $('#query').value='';
-    renderList();
-};
-for(const b of [$('#rated'),$('#plus')]) b.onclick=()=>{
-    rated=b.id==='rated';
-    page=0;
-    render();
-    loadTop();
-};
-$('#sync').onclick=refresh;
-document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true;},true);
-try {state=JSON.parse(localStorage.getItem(key))} catch {}
-players=location.hash==='#players';
-lastView=players?'#players':'#levels';
-render();
+try {
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(saved) showList(saved);
+} catch(err) { console.warn(err); }
 refresh();
-function check() {
-    if (!document.hidden && Date.now()-checked>=interval) refresh();
-}
-setInterval(check,15000);
-document.addEventListener('visibilitychange',check);
-
+tick(refresh);

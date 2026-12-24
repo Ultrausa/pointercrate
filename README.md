@@ -1,6 +1,6 @@
 # Pointercrate · public Demonlist import
 
-**[Open the live Demonlist](https://ultrausa.github.io/pointercrate/)** · [Players](https://ultrausa.github.io/pointercrate/#players)
+**[Open the live Demonlist](https://ultrausa.github.io/pointercrate/)** · [Rated+](https://ultrausa.github.io/pointercrate/ratedplus/) · [Stats Viewer](https://ultrausa.github.io/pointercrate/demonlist/statsviewer/)
 
 The read-only GitHub Pages site in [site/](site/) reads Pointercrate's public API on each visit, when you open a level or player, and every five minutes while the tab is visible. A saved copy of the last successful list is available in the same browser during API outages. No database import or scheduled job is needed for the site.
 

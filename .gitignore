@@ -14,3 +14,4 @@ package.json
 /mirror/*.json
 /mirror/*.sql
 /mirror/*.tmp
+/site/dist/
