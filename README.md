@@ -4,7 +4,7 @@
 
 Visit the [User Area](https://ultrausa.github.io/pointercrate/account/) to register or log in with an Ultrausa username and password. Each Ultrausa account can save a player across devices. Guest bookmarks remain browser-local. The independently hosted [account service](https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/) has its own database.
 
-The read-only GitHub Pages site in [site/](site/) reads Pointercrate's public API on each visit, when you open a level or player, and every five minutes while the tab is visible. A saved copy of the last successful list is available in the same browser during API outages. No database import or scheduled job is needed for the site.
+The [list editor](https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/?edit=demonlist#list-editor) lets the site administrator manage levels, placements, requirements and records. [The public site](site/) refreshes visible pages every five minutes and reapplies saved mirror edits after each update. A packaged snapshot and browser caches keep the list available during upstream rate limits and outages.
 
 This independent fork of [Demon-List/pointercrate](https://github.com/Demon-List/pointercrate) keeps the upstream Demonlist and Stats Viewer. Use the [import guide](mirror/README.md) to populate a fresh database from the public Pointercrate API. The importer preserves both list orders, requirements, player IDs, level credits, victors, partial progress, and available video links.
 

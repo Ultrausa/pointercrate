@@ -3,6 +3,7 @@
 import {trp} from './static/core/js/modules/localization.js';
 import {initializeHistoryTable} from './static/demonlist/js/demonlist.js';
 
+import {catalog,detail,merge,runs,edits} from './mirror.mjs';
 const data = document.querySelector('#data');
 const notice = document.createElement('div');
 notice.id = 'notice';
@@ -21,7 +22,7 @@ const url = v => /^https:\/\//i.test(v) ? escape(v) : '';
 const player = p => `<a class="underdotted" href="${listURL}statsviewer/?player=${Number(p.id)}"
     data-id="${Number(p.id)}" target="_blank" rel="noopener">${escape(p.name)}</a>`;
 const blank = 'target="_blank" rel="noopener"';
-const key = 'ultrausa-list-v1';
+const key = 'ultrausa-rendered-v3';
 let snapshot, running=false, lastDetail, historyLoaded=false;
 
 // pointercrate-demonlist/src/demon/mod.rs — Demon::score.
@@ -109,7 +110,7 @@ function row(r) {
 function records(d) {
     const p=position(d), runs=d.records;
     if(p>extended_list_length && !runs.length) return '';
-    const qualify=p<=extended_list_length?'<h3>'+text('demon-records-qualify',{percent:p<=list_length?d.requirement:100})+'</h3>':'';
+    const qualify=p<=extended_list_length?'<h3>'+text('demon-records-qualify',{percent:p<=list_length||d.customRequirement?d.requirement:100})+'</h3>':'';
     const totals=text('demon-records-total',{'num-records':runs.length,'num-completions':runs.filter(r=>r.progress===100).length});
     return `<section class="records panel fade"><div class="underlined pad"><h2>${text('demon-records')}</h2>${qualify}
         ${runs.length?'<h4>'+totals+'</h4>':''}</div>`+
@@ -135,7 +136,7 @@ function infoPanel(d,meta) {
         return '<span><b>'+text('demon-score',{percent})+'</b><br>'+points(d,percent)+'</span>';
     }
     if(position(d)<=extended_list_length) items.push(score(100));
-    if(position(d)<=list_length) items.push(score(d.requirement));
+    if(position(d)<=list_length&&d.requirement!==100) items.push(score(d.requirement));
     return '<div class="underlined pad flex wrap" id="level-info">'+items.join('')+'</div>';
 }
 
@@ -162,7 +163,8 @@ async function showDetail(d) {
             document.querySelector('#history').innerHTML+'<div id="runs"></div>';
         window.demon_id=d.id;
         document.querySelector('#history-trigger').closest('.js-collapse').classList.remove('js-scroll-anim');
-        initializeHistoryTable().catch(()=>{
+        if(d.id<0)document.querySelector('#history-trigger').closest('.js-collapse').hidden=true;
+        else initializeHistoryTable().catch(()=>{
             document.querySelector('#history-trigger').closest('.js-collapse').hidden=true;
         });
         const trigger=document.querySelector('#history-trigger');
@@ -180,46 +182,56 @@ async function showDetail(d) {
         if(!e.target.closest('a')) navigator.clipboard?.writeText(location.href);
     };
     document.querySelector('#runs').innerHTML=records(d);
+    const adminLink=document.querySelector('#submit a');
+    if(adminLink){
+        const href=new URL(adminLink.href);
+        href.searchParams.set('level',String(d.id));
+        adminLink.href=href.toString();
+    }
     lastDetail=d;
 }
 
-async function download() {
-    const info=await api('v1/list_information/');
-    const levels=[];
-    let batch;
-    do {
-        batch=await api('v2/demons/listed/?limit=100&after='+levels.length);
-        if(!Array.isArray(batch)||batch.some((d,i)=>d.position!==levels.length+i+1)) throw Error('List changed');
-        levels.push(...batch);
-    } while(batch.length===100);
-    let count=0;
-    if(!(info.list_size>0 && info.extended_list_size>=info.list_size) || levels.length<info.extended_list_size ||
-        new Set(levels.map(d=>d.id)).size!==levels.length ||
-        levels.some(d=>d.rated_position!==(d.rated?++count:null))) throw Error('Incomplete list');
-    return {levels,info,updated:Date.now()};
-}
 async function refresh() {
-    if(running) return;
+    if(running)return;
     running=true;
     try {
-        const [fresh,detail]=await Promise.all([download(),levelId?api('v2/demons/'+levelId+'/'):null]);
-        if(JSON.stringify(snapshot?.levels)!==JSON.stringify(fresh.levels) ||
+        const [source,patches]=await Promise.all([catalog(),edits()]);
+        const levels=merge(source.levels,patches);
+        const fresh={...source,levels};
+        if(JSON.stringify(snapshot?.levels)!==JSON.stringify(levels)||
             JSON.stringify(snapshot?.info)!==JSON.stringify(fresh.info)) showList(fresh);
         else snapshot=fresh;
-        try { localStorage.setItem(key,JSON.stringify(fresh)); } catch {}
-        if(detail) await showDetail(detail.data);
+        try{localStorage.setItem(key,JSON.stringify(fresh))}catch{}
         notice.textContent='';
-        document.querySelector('#sync').textContent='Updated '+new Date(fresh.updated).toLocaleTimeString();
-    } catch(err) {
+        if(levelId){
+            const d=levels.find(d=>d.id===levelId);
+            const patch=patches.find(p=>p.id===levelId);
+            if(!d){
+                historyLoaded=false;
+                data.innerHTML='<section class="panel pad"><p>'+(russian?'Уровень удалён из списка.':'This level is no longer on the list.')+'</p><a class="link" href="'+listURL+'">'+(russian?'К списку':'Back to list')+'</a></section>';
+            }else{
+                let remote;
+                try{remote=await detail(levelId)}catch{
+                    remote={records:[],creators:[]};
+                    notice.textContent=russian?'Исходные рекорды временно недоступны.':'Source records are temporarily unavailable.';
+                }
+                await showDetail({...remote,...d,creators:d.creators??remote.creators??[],records:runs(remote.records,patch),
+                    customRequirement:!!patch&&(levelId<0||patch.values.requirement!=null)});
+            }
+        }
+        document.querySelector('#sync').textContent=(russian?'Источник обновлён ':'Source snapshot ')+new Date(source.updated).toLocaleString();
+    }catch(err){
         console.warn(err);
-        notice.innerHTML='Pointercrate could not refresh. '+(snapshot?'Showing the list from '+new Date(snapshot.updated).toLocaleString()+'. ':'')+
-            '<a class="link" href="#">Retry</a>';
-        notice.querySelector('a').onclick=e=>{e.preventDefault();refresh();};
-    } finally { running=false; }
+        notice.innerHTML=(russian?'Не удалось обновить список. ':'Could not refresh the mirror. ')+
+            '<a class="link" href="#">'+(russian?'Повторить':'Retry')+'</a>';
+        notice.querySelector('a').onclick=e=>{e.preventDefault();refresh()};
+    }finally{running=false}
 }
-try {
+try{
     const saved=JSON.parse(localStorage.getItem(key));
-    if(saved) showList(saved);
-} catch(err) { console.warn(err); }
+    if(saved)showList(saved);
+}catch{}
 refresh();
 tick(refresh);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+window.addEventListener('pageshow',event=>{if(event.persisted)refresh()});
