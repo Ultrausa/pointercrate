@@ -21,3 +21,8 @@ header .logo small { font-size: 10px; color: var(--color-pc-button-bg); }
 @media (max-width: 1071px) {
     #account-tabber main, #account-tabber aside { min-width: 100%; max-width: 100%; }
 }
+#stats-viewer-pagination .selection-list .mirror-selected {
+    box-shadow: inset 4px 0 #138dcb;
+    background-color: rgba(19,141,203,.14);
+}
+#show-placement:not([hidden]) { display:block; margin-top:.35rem; font-size:.875rem; }

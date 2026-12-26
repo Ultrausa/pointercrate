@@ -27,33 +27,85 @@ window.mirrorScore=function(d,progress=100,rated=false) {
         p<=150 ? 1.039035131*(185.7*Math.exp(-0.02715*p)+14.84) : 0;
     return progress===100 ? score : score*5**((progress-d.requirement)/(100-d.requirement))/10;
 };
-function scoreLocal(p){
-    const best=new Map(p.verified.map(d=>[d.id,{demon:d,progress:100}]));
-    for(const r of p.records)if((best.get(r.demon.id)?.progress||0)<r.progress)best.set(r.demon.id,r);
-    const total=rated=>[...best.values()].reduce((s,r)=>s+mirrorScore(r.demon,r.progress,rated),0);
-    p.score=total(false);p.rated_score=total(true);
-    return p;
+const boardModule=import('./leaderboard.mjs');
+let cachedContext,contextTime=0,changeKey='',lastRefresh=0;
+const signature=changes=>changes.map(c=>c.id+':'+c.revision).sort().join(',');
+function getContext(lib,changes){
+    if(!changes&&cachedContext&&Date.now()-contextTime<300000)return cachedContext;
+    contextTime=Date.now();
+    cachedContext=Promise.all([lib.catalog(),changes||lib.edits(),boardModule]).then(([source,patches,board])=>{
+        const levels=lib.merge(source.levels,patches);
+        const local=board.localStandings(levels,patches,localOwner,window.mirrorScore);
+        changeKey=signature(patches);
+        const directory=board.createDirectory(lib,active_list);
+        return {levels,patches,local,directory,standings:directory.board(local),filters:new Map()};
+    }).catch(error=>{cachedContext=null;throw error});
+    return cachedContext;
 }
 async function matchingPlayers(params,lib){
     const term=params.get("name_contains")?.trim().toLowerCase();
-    if(!term||params.has("nation")||params.has("subdivision")||params.has("continent")||Number(params.get("after")))return [];
-    const changes=await lib.edits().catch(()=>[]);
-    const players=new Map([[localOwner.id,localOwner]]);
-    for(const c of changes)if(!c.removed)for(const r of Object.values(c.records)){
-        if(r?.player.id<0&&r.status==="approved"&&r.player.id!==localOwner.id)players.set(r.player.id,r.player);
-    }
-    const found=[...players.values()].filter(p=>p.name.toLowerCase().includes(term)).slice(0,25);
-    if(!found.length)return [];
-    const source=await lib.catalog();
-    const context=[source,changes];
-    return Promise.all(found.map(async player=>{
-        const {data:p}=await localPlayer(player.id,null,lib,context);
-        return {...p,score:params.get("list")==="demonlist"?p.rated_score:p.score,rank:null};
-    }));
+    if(!term||Number(params.get("after")))return [];
+    const {local,standings}=await getContext(lib);
+    const board=await standings;
+    return local.filter(p=>p.name.toLowerCase().includes(term)).slice(0,25).map(p=>({...p,
+        [active_list==='demonlist'?'rated_rank':'rank']:board.profile(p.id)?.rank??null}));
 }
-async function localPlayer(id,upstream,lib,context){
-    const [source,changes]=context||await Promise.all([lib.catalog(),lib.edits()]);
-    const levels=lib.merge(source.levels,changes);
+let followProfile=true;
+let scrollPlayer=null;
+function highlightPlayer(){
+    const root=document.querySelector('#stats-viewer-pagination .selection-list');
+    if(!root)return;
+    const id=Number(new URLSearchParams(location.search).get('player'));
+    const jump=document.getElementById('show-placement');
+    if(jump){
+        const rank=document.getElementById('rank')?.textContent;
+        jump.hidden=!(id<0&&Number(rank)>0);
+        jump.href=listURL+'statsviewer/?player='+id;
+    }
+    for(const item of root.children){
+        const selected=Number(item.dataset.id)===id;
+        item.classList.toggle('mirror-selected',selected);
+        if(selected&&id===scrollPlayer){
+            root.scrollTop=Math.max(0,item.offsetTop-(root.clientHeight-item.offsetHeight)/2);
+            scrollPlayer=null;
+        }
+    }
+}
+async function playerPage(url,lib){
+    const params=url.searchParams;
+    const ctx=await getContext(lib);
+    const board=await ctx.standings;
+    let start=Math.max(0,Math.floor(Number(params.get('after'))||0));
+    const filtered=['nation','continent','subdivision','name_contains'].some(k=>params.get(k)?.trim());
+    if((followProfile||!params.has('after'))&&!filtered){
+        const selected=board.profile(Number(new URLSearchParams(location.search).get('player')));
+        if(selected?.rank){
+            start=Math.floor(selected.offset/50)*50;
+            scrollPlayer=selected.id;
+        }
+    }
+    followProfile=false;
+    let page;
+    if(filtered){
+        const key=new URLSearchParams(params);
+        key.delete('after');
+        if(!ctx.filters.has(key.toString()))ctx.filters.set(key.toString(),ctx.directory.filter(key,board));
+        page=await ctx.filters.get(key.toString())(start);
+    }else page=await board.page(start);
+    function link(value){
+        const query=new URLSearchParams(params);
+        query.set('after',String(Math.max(0,value)));
+        return url.pathname+'?'+query;
+    }
+    const links=[];
+    if(start)links.push('<'+link(start-50)+'>; rel=prev');
+    if(page.more)links.push('<'+link(start+50)+'>; rel=next');
+    if(window.statsViewer)statsViewer.currentLink=link(start);
+    requestAnimationFrame(highlightPlayer);
+    return {status:200,data:page.data,headers:{links:links.join(',')}};
+}
+async function localPlayer(id,upstream,lib){
+    const {levels,patches:changes,standings,local}=await getContext(lib);
     const index=new Map(levels.map(d=>[d.id,d]));
     let p=upstream?.data;
     if(!p&&id>0){
@@ -80,17 +132,17 @@ async function localPlayer(id,upstream,lib,context){
     for(const c of changes)if(index.has(c.id)){
         for(const r of Object.values(c.records))if(r?.player.id===id&&r.status==='approved')p.records.push({...r,demon:index.get(c.id)});
     }
-    return {data:id<0?scoreLocal(p):p};
-}
-async function fallbackRanking(params,lib){
-    const rated=params.get('list')==='demonlist',name=(params.get('name_contains')||'').toLowerCase();
-    const rows=await lib.backup('players');
-    const nation=params.get('nation'),sub=params.get('subdivision');
-    const list=rows.filter(p=>!p.banned&&p.name.toLowerCase().includes(name)&&
-        (!nation||p.nationality?.country_code===nation)&&(!sub||p.nationality?.subdivision?.iso_code===sub))
-        .map(p=>({...p,score:rated?p.rated_score:p.score,rank:rated?p.rated_rank:p.rank}))
-        .filter(p=>p.rank||name).sort((a,b)=>(a.rank||Infinity)-(b.rank||Infinity));
-    return list.filter(p=>(p.rank||Infinity)>Number(params.get('after')||0)).slice(0,50);
+    const board=await standings;
+    const rated=active_list==='demonlist';
+    if(id<0){
+        Object.assign(p,local.find(person=>person.id===id));
+        p[rated?'rated_rank':'rank']=board.profile(id)?.rank??null;
+    }else{
+        const rank=rated?'rated_rank':'rank',score=rated?'rated_score':'score';
+        p[rank]=board.adjusted({rank:p[rank],score:p[score]}).rank;
+    }
+    requestAnimationFrame(highlightPlayer);
+    return {data:p};
 }
 window.readPublicAPI = async function(path) {
     const url = new URL(path,'https://pointercrate.com');
@@ -99,6 +151,7 @@ window.readPublicAPI = async function(path) {
     const params = url.searchParams;
     if (ranking) params.set('limit','50');
     const lib=await mirrorModule;
+    if(url.pathname==='/api/v1/players/ranking/')return playerPage(url,lib);
     const person=url.pathname.match(/^\/api\/v1\/players\/(-?\d+)\/$/);
     let data;
     try{
@@ -107,12 +160,11 @@ window.readPublicAPI = async function(path) {
             data=await localPlayer(Number(person[1]),upstream,lib);
         }else data=await lib.publicRead(url.href);
     }catch(error){
-        if(url.pathname==='/api/v1/players/ranking/')data=await fallbackRanking(params,lib);
-        else if(url.pathname==='/api/v1/list_information/')data=(await lib.catalog()).info;
+        if(url.pathname==='/api/v1/list_information/')data=(await lib.catalog()).info;
         else if(url.pathname==='/api/v1/players/')data=(await lib.backup('players')).filter(p=>p.name.toLowerCase().includes((params.get('name_contains')||'').toLowerCase())).slice(0,100);
         else throw {status:503,data:{message:russian?'Нет сохранённых данных. Обновление будет повторено позже.':'No saved data for this view. Refresh will resume automatically.'}};
     }
-    if(url.pathname==='/api/v1/players/ranking/'||url.pathname==='/api/v1/players/'){
+    if(url.pathname==='/api/v1/players/'){
         const local=await matchingPlayers(params,lib);
         if(local.length)data=[...local,...data.filter(p=>!local.some(l=>l.id===p.id))].slice(0,50);
     }
@@ -145,10 +197,32 @@ function tick(callback) {
     setInterval(check,15000);
     document.addEventListener('visibilitychange',check);
 }
-tick(()=>{
-    if (!window.statsViewer) return;
-    statsViewer.refresh();
+function refreshStats(){
+    if(!window.statsViewer)return;
     const selected=statsViewer.currentObject;
-    const id=selected?.id ?? selected?.country_code;
-    if (id) statsViewer.selectArbitrary(id).catch(console.warn);
-});
+    const id=selected?.id??selected?.country_code;
+    const filtered=['name_contains','nation','continent','subdivision'].some(k=>statsViewer.queryData[k]);
+    if(id<0&&!filtered)followProfile=true;
+    statsViewer.refresh();
+    if(id)statsViewer.selectArbitrary(id).catch(console.warn);
+}
+tick(refreshStats);
+
+// Submissions run on the account origin. On return, read the public revision
+// before redrawing so a new personal best can move to a different page.
+async function checkRecords(){
+    if(document.hidden||window.statsViewer?.endpoint!=='/api/v1/players/ranking/'||Date.now()-lastRefresh<1000)return;
+    lastRefresh=Date.now();
+    try{
+        const lib=await mirrorModule;
+        const changes=await lib.edits();
+        if(signature(changes)!==changeKey){
+            await getContext(lib,changes);
+            refreshStats();
+        }
+    }catch(error){console.warn(error)}
+}
+document.addEventListener('visibilitychange',checkRecords);
+window.addEventListener('focus',checkRecords);
+window.addEventListener('pageshow',event=>{if(event.persisted)checkRecords()});
+setInterval(checkRecords,20000);
