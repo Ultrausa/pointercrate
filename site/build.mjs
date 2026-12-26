@@ -29,7 +29,7 @@ copy('LICENSE','LICENSE');
 copy('pointercrate-core-pages/static','static/core');
 copy('pointercrate-demonlist-pages/static','static/demonlist');
 copy('pointercrate-user-pages/static/css/account.css','static/user/css/account.css');
-for (const name of ['app.js','mirror.mjs','api.js','account.js','style.css','facts.json']) copy('site/'+name,name);
+for (const name of ['app.js','mirror.mjs','leaderboard.mjs','api.js','account.js','style.css','facts.json']) copy('site/'+name,name);
 
 // Prefix the site's absolute imports without changing the Rust server's files.
 const scripts=['core/js/modules/form','core/js/modules/localization','core/js/modules/theme',
@@ -73,7 +73,7 @@ for(const lang of ['en','ru']) {
             if(stats) modules.push('demonlist/js/statsviewer/'+(view==='nl'?'nation':'individual'));
             const portal='https://ultrausa-demonlist-accounts.mostfamousorauser.chatgpt.site/?'+(lang==='ru'?'lang=ru&amp;':'')+'submit='+list;
             const recordLink=lang==='ru'?'Отправка рекордов':'Record Submitter';
-            const navigation=(tpl('header',lang)+(view==='stats'?content.replace('</nav>','<a class="button white hover no-shadow" href="'+base+'/'+list+'/statsviewer/?player=-1754202538"><b>UltraUSA</b></a></nav>'):content))
+            const navigation=(tpl('header',lang)+(view==='stats'?content.replace('<span id="rank"></span>','<span id="rank"></span><a class="link" id="show-placement" hidden>'+(lang==='ru'?'Показать в рейтинге':'Show on leaderboard')+'</a>').replace('</nav>','<a class="button white hover no-shadow" href="'+base+'/'+list+'/statsviewer/?player=-1754202538"><b>UltraUSA</b></a></nav>'):content))
               .replace(/<section [^>]*id="submit"[^>]*>[\s\S]*?<\/section>/,
                 '<section class="panel fade" id="submit"><div class="underlined"><h2>'+recordLink+'</h2></div><p>'+
                 (lang==='ru'?'Рекорды, соответствующие требованиям, публикуются автоматически в списке Ultrausa.':'Qualifying records appear automatically on the Ultrausa mirror.')+
@@ -85,13 +85,13 @@ for(const lang of ['en','ru']) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${account?(lang==='ru'?'Личный кабинет':'User Area'):stats?'Stats Viewer':list==='ratedplus'?'Rated+ List':'Geometry Dash Demonlist'} · Pointercrate Mirror</title>
-<script src="${root}/api.js?v=8"></script>
+<script src="${root}/api.js?v=9"></script>
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.1.1/jquery.min.js"></script>
 <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js"></script>
 ${['ui','nav','misc'].map(n=>'<script src="'+root+'/static/core/js/'+n+'.js"></script>').join('\n')}
 ${styles.map(n=>'<link rel="stylesheet" href="'+root+'/static/'+n+'.css">').join('\n')}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat|Montserrat:light,bold">
-<link rel="stylesheet" href="${root}/style.css?v=4">
+<link rel="stylesheet" href="${root}/style.css?v=5">
 ${modules.map(n=>'<script type="module" src="'+root+'/static/'+n+'.js"></script>').join('\n')}
 ${stats?'':'<script type="module" src="'+root+(account?'/account.js':'/app.js?v=8')+'"></script>'}
 </head>

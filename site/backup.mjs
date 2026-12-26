@@ -11,6 +11,8 @@ export function backup(put){
   const levels=demons.map(({records,creators,...d})=>d);
   put('data/list.json',JSON.stringify({levels,info,updated:Date.parse(finished)}));
   put('data/players.json',JSON.stringify(players));
+  const scores=field=>players.filter(p=>!p.banned&&p[field]>0).map(p=>p[field]).sort((a,b)=>b-a);
+  put('data/scores.json',JSON.stringify({demonlist:scores('rated_score'),ratedplus:scores('score')}));
   const groups={},profiles={};
   for(const d of demons){
     (groups[Math.floor(d.id/20)]??={})[d.id]=d;
