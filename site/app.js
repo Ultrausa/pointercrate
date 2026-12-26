@@ -27,13 +27,7 @@ let snapshot, running=false, lastDetail, historyLoaded=false;
 
 // pointercrate-demonlist/src/demon/mod.rs — Demon::score.
 function points(d,progress=100) {
-    const p=position(d);
-    const score=p<=3 ? 368.2899079915-18.2899079915*p :
-        p<=20 ? (326.1*Math.exp(-0.0871*p)+51.09)*1.037117142 :
-        p<=35 ? (166.611*Math.pow(1.0099685,2-p)-31.152)*1.0371139743 :
-        p<=55 ? 1.0371139743*(212.61*Math.pow(1.036,1-p)+25.071) :
-        p<=150 ? 1.039035131*(185.7*Math.exp(-0.02715*p)+14.84) : 0;
-    return (progress===100 ? score : score/10).toFixed(2);
+    return window.mirrorScore(d,progress,rated).toFixed(2);
 }
 
 function card(d) {
@@ -182,11 +176,10 @@ async function showDetail(d) {
         if(!e.target.closest('a')) navigator.clipboard?.writeText(location.href);
     };
     document.querySelector('#runs').innerHTML=records(d);
-    const adminLink=document.querySelector('#submit a');
-    if(adminLink){
-        const href=new URL(adminLink.href);
+    for(const submitLink of document.querySelectorAll('a[href*="submit="]')){
+        const href=new URL(submitLink.href);
         href.searchParams.set('level',String(d.id));
-        adminLink.href=href.toString();
+        submitLink.href=href.toString();
     }
     lastDetail=d;
 }
